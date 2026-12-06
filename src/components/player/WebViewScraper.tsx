@@ -7,6 +7,7 @@ import type {
 } from 'react-native-webview/lib/WebViewTypes';
 import { buildEmbedUrl, type ServerUrlConfig } from '@/src/utils/streamUrl';
 import { DEFAULT_SCRAPER_TIMEOUT_SECONDS } from '@/src/hooks/useServers';
+import { ScraperInsightsService } from '@/src/services/ScraperInsightsService';
 
 export interface ExtractedStream {
   videoUrl: string;
@@ -964,6 +965,7 @@ export const WebViewScraper = ({
   const [webViewKey, setWebViewKey] = useState(0);
   const loadingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hasExtractedDataRef = useRef(false);
+  const outcomeRecordedRef = useRef(false);
   const extractedUrlsRef = useRef<Set<string>>(new Set());
   const timeoutMs =
     (timeoutSeconds ?? DEFAULT_SCRAPER_TIMEOUT_SECONDS) * 1000;
@@ -1003,10 +1005,17 @@ export const WebViewScraper = ({
   // Reset the WebView when the target changes.
   useEffect(() => {
     hasExtractedDataRef.current = false;
+    outcomeRecordedRef.current = false;
     extractedUrlsRef.current.clear();
     log('loading embed:', embedUrl);
     setWebViewKey((prev) => prev + 1);
   }, [embedUrl]);
+
+  const recordOutcome = useCallback((foundStream: boolean) => {
+    if (outcomeRecordedRef.current) return;
+    outcomeRecordedRef.current = true;
+    void ScraperInsightsService.recordResult(server.id, server.name, foundStream);
+  }, [server.id, server.name]);
 
   const emitExtracted = useCallback(
     (
@@ -1016,6 +1025,7 @@ export const WebViewScraper = ({
       quality?: string,
       sourceUrl?: string,
     ) => {
+      recordOutcome(true);
       if (multiStreamMode) {
         if (extractedUrlsRef.current.has(url)) return;
         extractedUrlsRef.current.add(url);
@@ -1033,7 +1043,7 @@ export const WebViewScraper = ({
       onDataExtracted({ videoUrl: url, isWebM });
       onLoading?.(false);
     },
-    [multiStreamMode, onDataExtracted, onLoading],
+    [multiStreamMode, onDataExtracted, onLoading, recordOutcome],
   );
 
   const extractFromUrl = useCallback(
@@ -1100,7 +1110,9 @@ export const WebViewScraper = ({
         );
         onLoading?.(false);
         if (extractedUrlsRef.current.size === 0) {
-          onError?.('Timed out while finding a stream.');
+          recordOutcome(false);
+          recordOutcome(false);
+        onError?.('Timed out while finding a stream.');
         }
         loadingTimerRef.current = null;
         return;
@@ -1111,7 +1123,7 @@ export const WebViewScraper = ({
         onError?.('Timed out while finding a stream.');
       }
     }, timeoutMs);
-  }, [multiStreamMode, timeoutMs, onLoading, onError]);
+  }, [multiStreamMode, timeoutMs, onLoading, onError, recordOutcome]);
 
   const handleError = useCallback(
     (event: WebViewErrorEvent) => {
@@ -1122,9 +1134,10 @@ export const WebViewScraper = ({
         loadingTimerRef.current = null;
       }
       onLoading?.(false);
+      recordOutcome(false);
       onError?.('WebView load error');
     },
-    [onLoading, onError],
+    [onLoading, onError, recordOutcome],
   );
 
   // Cleanup on unmount.
