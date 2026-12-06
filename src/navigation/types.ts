@@ -14,6 +14,7 @@ export type RootStackParamList = {
   Stats: undefined;
   ProviderTest: undefined;
   PluginRepositories: undefined;
+  ScraperInsights: undefined;
   MyTeams: undefined;
   MovieNight: undefined;
   Trakt: undefined;
