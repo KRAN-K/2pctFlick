@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Linking } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { ArrowLeft, RefreshCw, Trash2, Trophy, Search, Plus, ExternalLink } from 'lucide-react-native';
+import { ArrowLeft, RefreshCw, Trash2, Trophy, Search, Plus, ExternalLink, ShieldCheck } from 'lucide-react-native';
 import { Box } from '@/components/ui/box';
 import { VStack } from '@/components/ui/vstack';
 import { HStack } from '@/components/ui/hstack';
@@ -29,6 +29,7 @@ export const ScraperInsightsScreen = () => {
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState('');
   const [addingId, setAddingId] = useState<number | null>(null);
+  const [reviewingId, setReviewingId] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -84,6 +85,24 @@ export const ScraperInsightsScreen = () => {
       setSearchError(error instanceof Error ? error.message : 'Could not save scraper source.');
     } finally {
       setAddingId(null);
+    }
+  };
+
+  const reviewSource = async (source: GitHubScraperSource) => {
+    setReviewingId(source.id);
+    setSearchError('');
+    try {
+      const review = await ScraperInsightsService.reviewSource(source);
+      setSavedSources(await ScraperInsightsService.getSavedSources());
+      Alert.alert(
+        'Repository review complete',
+        review?.compatibility + '\n\nFiles checked: ' + review?.filesChecked +
+          '\n\n' + (review?.findings || []).join('\n\n'),
+      );
+    } catch (error) {
+      setSearchError(error instanceof Error ? error.message : 'Could not review this repository.');
+    } finally {
+      setReviewingId(null);
     }
   };
 
@@ -164,7 +183,12 @@ export const ScraperInsightsScreen = () => {
               <VStack className="flex-1">
                 <Text className="font-semibold text-foreground">{source.full_name}</Text>
                 <Text size="xs" className="text-muted-foreground">★ {source.stargazers_count} · {source.html_url}</Text>
+                {source.review ? <Text size="2xs" className="text-muted-foreground">Review: {source.review.compatibility} · {source.review.filesChecked} files checked</Text> : null}
               </VStack>
+              <Button size="xs" variant="outline" onPress={() => void reviewSource(source)} isDisabled={reviewingId !== null}>
+                <ButtonIcon as={ShieldCheck} />
+                <ButtonText>{reviewingId === source.id ? 'Reviewing…' : source.review ? 'Re-review' : 'Review'}</ButtonText>
+              </Button>
               <Button size="xs" variant="outline" onPress={() => void Linking.openURL(source.html_url)}>
                 <ButtonIcon as={ExternalLink} />
               </Button>
