@@ -13,6 +13,7 @@ import { ViewMoreScreen } from '@/src/screens/ViewMoreScreen';
 import { SubtitleSettingsScreen } from '@/src/screens/SubtitleSettingsScreen';
 import { ServerSettingsScreen } from '@/src/screens/ServerSettingsScreen';
 import { PluginRepositoriesScreen } from '@/src/screens/PluginRepositoriesScreen';
+import { ScraperInsightsScreen } from '@/src/screens/ScraperInsightsScreen';
 import { VideoQualitySettingsScreen } from '@/src/screens/VideoQualitySettingsScreen';
 import { VideoAspectSettingsScreen } from '@/src/screens/VideoAspectSettingsScreen';
 import { RegionSettingsScreen } from '@/src/screens/RegionSettingsScreen';
@@ -74,6 +75,7 @@ export const AppNavigator = () => {
         <Stack.Screen name="Stats" component={StatsScreen} />
         <Stack.Screen name="ProviderTest" component={ProviderTestScreen} />
         <Stack.Screen name="PluginRepositories" component={PluginRepositoriesScreen} />
+        <Stack.Screen name="ScraperInsights" component={ScraperInsightsScreen} />
         <Stack.Screen name="MyTeams" component={MyTeamsScreen} />
         <Stack.Screen name="MovieNight" component={MovieNightScreen} />
         <Stack.Screen name="Trakt" component={TraktScreen} />
