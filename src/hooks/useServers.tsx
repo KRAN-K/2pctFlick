@@ -96,7 +96,7 @@ export const DEFAULT_SCRAPER_TIMEOUT_SECONDS = 30;
  * `RemoteServerJson` below for the expected response shape.
  */
 export const BUILT_IN_SERVERS_URL =
-  'https://raw.githubusercontent.com/KRAN-K/2pctFlick/refs/heads/v2.x.x/servers/list.json';
+  'https://raw.githubusercontent.com/sheeshcake/Flickv4/refs/heads/v2.x.x/servers/list.json';
 
 /**
  * Cache key for the last successfully-fetched `BUILT_IN_SERVERS_URL`
