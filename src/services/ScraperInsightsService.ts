@@ -57,9 +57,9 @@ export const ScraperInsightsService = {
       { headers },
     );
     if (!treeResponse.ok) throw new Error('Could not inspect repository files (' + treeResponse.status + ').');
-    const tree = await treeResponse.json() as { truncated?: boolean; tree?: Array<{ path: string; type: string }> };
+    const tree = await treeResponse.json() as { truncated?: boolean; tree?: Array<{ path: string; type: string; size?: number }> };
     const files = (tree.tree || []).filter((entry) => entry.type === 'blob').map((entry) => entry.path);
-    const selected = files.filter((file) =>
+    const selected = (tree.tree || []).filter((entry) => entry.type === 'blob' && (entry.size ?? 0) <= 200000).map((entry) => entry.path).filter((file) =>
       /(^|\/)(manifest|repo|repository)\.json$/i.test(file) ||
       /(^|\/)(readme\.md|package\.json|build\.gradle|build\.gradle\.kts)$/i.test(file) ||
       /(^|\/)(index|main|scraper|provider)[^/]*\.(js|mjs|cjs|ts|kt)$/i.test(file),
@@ -144,7 +144,7 @@ export const ScraperInsightsService = {
     }
     if (!findings.length) findings.push('No flagged patterns found in the limited files checked. This is not proof that the code is safe.');
     findings.push('Static review only: no code was executed. A compatible sandbox and manual review are still required before enabling this provider.');
-    const review = { reviewedAt: Date.now(), compatibility, findings, filesChecked, candidates };
+    const review = { reviewedAt: Date.now(), compatibility, findings, filesChecked, candidates: candidates.slice(0, 50) };
     const saved = await this.getSavedSources();
     await AsyncStorage.setItem(SOURCES_KEY, JSON.stringify(saved.map((item) =>
       item.id === source.id ? { ...item, review } : item,
