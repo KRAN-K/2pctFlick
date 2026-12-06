@@ -19,6 +19,9 @@ import {
 
 const STORAGE_KEY = 'flick.servers';
 
+// Ensure rapid bulk imports never create duplicate custom-server IDs.
+let customServerIdCounter = 0;
+
 export interface PlaybackServer {
   id: string;
   name: string;
@@ -85,7 +88,7 @@ export interface AddServerOptions {
 
 /** Fallback used whenever a server doesn't specify its own
  * `scraperTimeoutSeconds` — shared with `WebViewScraper.tsx`. */
-export const DEFAULT_SCRAPER_TIMEOUT_SECONDS = 60;
+export const DEFAULT_SCRAPER_TIMEOUT_SECONDS = 30;
 
 /**
  * Where the built-in playback server list is fetched from at runtime —
@@ -93,7 +96,7 @@ export const DEFAULT_SCRAPER_TIMEOUT_SECONDS = 60;
  * `RemoteServerJson` below for the expected response shape.
  */
 export const BUILT_IN_SERVERS_URL =
-  'https://raw.githubusercontent.com/sheeshcake/Flickv4/refs/heads/v2.x.x/servers/list.json';
+  'https://raw.githubusercontent.com/KRAN-K/2pctFlick/refs/heads/v2.x.x/servers/list.json';
 
 /**
  * Cache key for the last successfully-fetched `BUILT_IN_SERVERS_URL`
@@ -394,7 +397,7 @@ export const ServersProvider = ({ children }: { children: ReactNode }) => {
           : undefined;
       setCustomServers((prev) => {
         const server: PlaybackServer = {
-          id: `custom-${Date.now()}`,
+          id: `custom-${Date.now()}-${++customServerIdCounter}`,
           name: cleanName,
           url: cleanUrl,
           ...(cleanMoviePattern ? { movieUrlPattern: cleanMoviePattern } : {}),

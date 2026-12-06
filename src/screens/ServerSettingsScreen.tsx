@@ -18,6 +18,7 @@ import { Icon } from '@/components/ui/icon';
 import { Spinner } from '@/components/ui/spinner';
 import { Text } from '@/components/ui/text';
 import { Button, ButtonText, ButtonIcon } from '@/components/ui/button';
+import { Input, InputField } from '@/components/ui/input';
 import { ScrollView } from '@/components/ui/scroll-view';
 import { SafeAreaView } from '@/components/ui/safe-area-view';
 import {
@@ -35,6 +36,7 @@ import {
 } from '@/src/components/player/WebViewScraper';
 import {
   DEFAULT_SCRAPER_TIMEOUT_SECONDS,
+  normalizeUrl,
   useServers,
   type PlaybackServer,
 } from '@/src/hooks/useServers';
@@ -68,6 +70,7 @@ export const ServerSettingsScreen = () => {
   const { servers, activeId, addServer, updateServer, removeServer, setActive } =
     useServers();
   const toast = useToast();
+  const [bulkImportText, setBulkImportText] = useState('');
 
   // Add/edit now happens in its own modal (`ServerFormModal`) — `null`
   // server means "add", otherwise it prefills and edits that server.
@@ -95,6 +98,75 @@ export const ServerSettingsScreen = () => {
     setEditingServer(server);
     setFormModalOpen(true);
   };
+
+  const handleBulkImport = useCallback(() => {
+    const lines = bulkImportText
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+    const knownUrls = new Set(
+      servers.map((server) => normalizeUrl(server.url).toLowerCase()),
+    );
+
+    let added = 0;
+    let skipped = 0;
+
+    for (const line of lines) {
+      const match = line.match(
+        /^(.+?):\s*(https?:\/\/\S+?)(?:\s+\((\d+)\s*s\))?$/i,
+      );
+      if (!match) {
+        skipped++;
+        continue;
+      }
+
+      const name = match[1].trim();
+      const url = normalizeUrl(match[2]);
+      const timeout = match[3] ? Number(match[3]) : 30;
+
+      if (!name || !url || !Number.isInteger(timeout) || timeout < 0) {
+        skipped++;
+        continue;
+      }
+
+      try {
+        const parsed = new URL(url);
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+          skipped++;
+          continue;
+        }
+      } catch {
+        skipped++;
+        continue;
+      }
+
+      const key = url.toLowerCase();
+      if (knownUrls.has(key)) {
+        skipped++;
+        continue;
+      }
+
+      knownUrls.add(key);
+      addServer(name, url, { scraperTimeoutSeconds: timeout });
+      added++;
+    }
+
+    setBulkImportText('');
+    toast.show({
+      placement: 'top',
+      duration: 3500,
+      render: ({ id }) => (
+        <Toast
+          nativeID={id}
+          action={added > 0 ? 'success' : 'error'}
+          variant="solid"
+        >
+          <ToastTitle>Server import finished</ToastTitle>
+          <ToastDescription>{added + ' added, ' + skipped + ' skipped.'}</ToastDescription>
+        </Toast>
+      ),
+    });
+  }, [bulkImportText, servers, addServer, toast]);
 
   const finishTest = useCallback(() => {
     setTestTarget(null);
@@ -246,25 +318,70 @@ export const ServerSettingsScreen = () => {
           </Text>
 
           <VStack space="sm" className="mb-4">
-            {servers.map((server) => (
-              <ServerRow
-                key={server.id}
-                server={server}
-                active={server.id === activeId}
-                testing={testingId === server.id}
-                onSelect={() => setActive(server.id)}
-                onTest={() => runTest(server.id, server)}
-                onCancelTest={finishTest}
-                onEdit={
-                  server.builtIn ? undefined : () => openEditModal(server)
-                }
-                onRemove={
-                  server.builtIn
-                    ? undefined
-                    : () => setPendingDeleteServer(server)
-                }
+            <Heading size="md" className="text-foreground">
+              Built-in servers
+            </Heading>
+            {servers
+              .filter((server) => server.builtIn)
+              .map((server) => (
+                <ServerRow
+                  key={server.id}
+                  server={server}
+                  active={server.id === activeId}
+                  testing={testingId === server.id}
+                  onSelect={() => setActive(server.id)}
+                  onTest={() => runTest(server.id, server)}
+                  onCancelTest={finishTest}
+                />
+              ))}
+
+            <Heading size="md" className="mt-4 text-foreground">
+              Custom servers
+            </Heading>
+            {servers
+              .filter((server) => !server.builtIn)
+              .map((server) => (
+                <ServerRow
+                  key={server.id}
+                  server={server}
+                  active={server.id === activeId}
+                  testing={testingId === server.id}
+                  onSelect={() => setActive(server.id)}
+                  onTest={() => runTest(server.id, server)}
+                  onCancelTest={finishTest}
+                  onEdit={() => openEditModal(server)}
+                  onRemove={() => setPendingDeleteServer(server)}
+                />
+              ))}
+          </VStack>
+
+          <VStack space="sm" className="mb-4 rounded-lg bg-card p-4">
+            <Heading size="md" className="text-foreground">
+              Bulk import servers
+            </Heading>
+            <Text size="sm" className="text-muted-foreground">
+              Paste one server per line. Use Name: URL (30s). If the timeout is
+              omitted, it defaults to 30 seconds. Existing URLs are skipped.
+            </Text>
+            <Input className="rounded-md bg-background">
+              <InputField
+                multiline
+                numberOfLines={5}
+                textAlignVertical="top"
+                placeholder={'Example Server: https://example.com (30s)'}
+                value={bulkImportText}
+                onChangeText={setBulkImportText}
+                autoCorrect={false}
+                autoCapitalize="none"
+                className="min-h-28 py-3 text-foreground"
               />
-            ))}
+            </Input>
+            <Button
+              onPress={handleBulkImport}
+              isDisabled={!bulkImportText.trim()}
+            >
+              <ButtonText>Import servers</ButtonText>
+            </Button>
           </VStack>
 
           <Button variant="outline" onPress={openAddModal}>
