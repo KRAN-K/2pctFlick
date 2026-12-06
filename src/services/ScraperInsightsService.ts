@@ -11,6 +11,7 @@ export interface GitHubScraperSource {
   stargazers_count: number;
   default_branch: string;
   addedAt?: number;
+  review?: { reviewedAt: number; compatibility: string; findings: string[]; filesChecked: number };
 }
 
 export interface ScraperMetric {
@@ -42,6 +43,76 @@ async function read(): Promise<ScraperMetric[]> {
 let writeQueue = Promise.resolve();
 
 export const ScraperInsightsService = {
+  async reviewSource(source: GitHubScraperSource): Promise<GitHubScraperSource['review']> {
+    const parts = source.full_name.split('/');
+    if (parts.length !== 2 || !parts[0] || !parts[1]) {
+      throw new Error('Invalid GitHub repository name.');
+    }
+    const owner = encodeURIComponent(parts[0]);
+    const name = encodeURIComponent(parts[1]);
+    const branch = encodeURIComponent(source.default_branch || 'main');
+    const headers = { Accept: 'application/vnd.github+json' };
+    const treeResponse = await fetch(
+      'https://api.github.com/repos/' + owner + '/' + name + '/git/trees/' + branch + '?recursive=1',
+      { headers },
+    );
+    if (!treeResponse.ok) throw new Error('Could not inspect repository files (' + treeResponse.status + ').');
+    const tree = await treeResponse.json() as { truncated?: boolean; tree?: Array<{ path: string; type: string }> };
+    const files = (tree.tree || []).filter((entry) => entry.type === 'blob').map((entry) => entry.path);
+    const selected = files.filter((file) =>
+      /(^|\/)(manifest|repo|repository)\.json$/i.test(file) ||
+      /(^|\/)(readme\.md|package\.json|build\.gradle|build\.gradle\.kts)$/i.test(file) ||
+      /(^|\/)(index|main|scraper|provider)[^/]*\.(js|mjs|cjs|ts|kt)$/i.test(file),
+    ).slice(0, 12);
+    const findings: string[] = [];
+    let compatibility = 'Unknown project format';
+    let filesChecked = 0;
+    const sourceTexts: Array<{ path: string; content: string }> = [];
+    for (const file of selected) {
+      try {
+        const response = await fetch(
+          'https://raw.githubusercontent.com/' + parts[0] + '/' + parts[1] + '/' + source.default_branch + '/' +
+            file.split('/').map(encodeURIComponent).join('/'),
+          { headers },
+        );
+        if (!response.ok) continue;
+        const content = await response.text();
+        filesChecked += 1;
+        sourceTexts.push({ path: file, content: content.slice(0, 150000) });
+      } catch {
+        // Continue with the other candidate files.
+      }
+    }
+    const joined = sourceTexts.map((item) => item.path + '\n' + item.content).join('\n');
+    if (/manifest\.json/i.test(selected.join('\n')) && /"scrapers"\s*:/i.test(joined)) {
+      compatibility = 'Nuvio JavaScript manifest detected';
+    } else if (/\.cs3|build\.gradle|internalName|tvTypes/i.test(joined) || files.some((file) => /\.kt$/i.test(file))) {
+      compatibility = 'CloudStream / Android extension candidate';
+    } else if (/\.(js|mjs|cjs|ts)$/i.test(selected.join('\n'))) {
+      compatibility = 'JavaScript / TypeScript scraper candidate';
+    }
+    if (tree.truncated) findings.push('GitHub file tree was truncated; this review may be incomplete.');
+    if (filesChecked === 0) findings.push('No readable manifest, README, or likely entrypoint files were found.');
+    const riskChecks: Array<[RegExp, string]> = [
+      [/\beval\s*\(|new\s+Function\s*\(/i, 'Dynamic code execution pattern found.'],
+      [/\b(child_process|execSync|spawnSync)\b/i, 'Process execution API reference found.'],
+      [/\b(AsyncStorage|localStorage|document\.cookie|process\.env)\b/i, 'Persistent storage or environment access reference found.'],
+      [/\b(WebSocket|XMLHttpRequest|fetch)\s*\(/i, 'Network access code found; endpoints and returned data need review.'],
+      [/\b(require\s*\(\s*['"](?:fs|path|os|net|http|https)['"]|from\s+['"](?:fs|path|os|net|http|https)['"])/i, 'Node.js system or networking module import found.'],
+    ];
+    for (const [pattern, message] of riskChecks) {
+      if (pattern.test(joined)) findings.push(message);
+    }
+    if (!findings.length) findings.push('No flagged patterns found in the limited files checked. This is not proof that the code is safe.');
+    findings.push('Static review only: no code was executed. A compatible sandbox and manual review are still required before enabling this provider.');
+    const review = { reviewedAt: Date.now(), compatibility, findings, filesChecked };
+    const saved = await this.getSavedSources();
+    await AsyncStorage.setItem(SOURCES_KEY, JSON.stringify(saved.map((item) =>
+      item.id === source.id ? { ...item, review } : item,
+    )));
+    return review;
+  },
+
   async searchGitHub(query: string): Promise<GitHubScraperSource[]> {
     const term = query.trim();
     if (!term) return [];
