@@ -1,3 +1,4 @@
+import './src/services/providers/cryptoSubtleShim';
 import { registerRootComponent } from 'expo';
 
 import App from './App';

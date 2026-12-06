@@ -76,6 +76,7 @@ export const PlayerScreen = ({
     episode: initialEpisode,
     resumeFrom,
     localSourceId,
+    providerSource,
   } = route.params;
   const [item, setItem] = useState<MediaItem>(routeItem);
 
@@ -108,7 +109,7 @@ export const PlayerScreen = ({
   const [episode, setEpisode] = useState<number | undefined>(initialEpisode);
   const [title, setTitle] = useState(initialTitle);
   const [subtitle, setSubtitle] = useState<string | undefined>(initialSubtitle);
-  const [source, setSource] = useState<ReactVideoSource | null>(null);
+  const [source, setSource] = useState<ReactVideoSource | null>(() => providerSource ? ({ uri: providerSource.uri, type: providerSource.format === 'm3u8' ? 'm3u8' : undefined, headers: providerSource.headers }) : null);
   /**
    * Set to `true` when the WebViewScraper gives up. Renders a "No video
    * available" UI instead of silently falling back to a sample URL.
@@ -137,7 +138,7 @@ export const PlayerScreen = ({
   const [effectiveResumeFrom, setEffectiveResumeFrom] = useState<
     number | undefined
   >(resumeFrom);
-  const resolvedRef = useRef(false);
+  const resolvedRef = useRef(Boolean(providerSource));
   // Servers already tried (and failed) for the CURRENT target — reset
   // whenever the target itself changes (item/episode) or the user
   // explicitly picks a server, so a fresh failover cycle can run each time.
@@ -793,7 +794,7 @@ export const PlayerScreen = ({
         onSelectEpisode={
           type === 'tv' && role !== 'guest' ? handleSelectEpisode : undefined
         }
-        onSelectServer={playingDownloaded ? undefined : handleSelectServer}
+        onSelectServer={playingDownloaded || providerSource ? undefined : handleSelectServer}
         streamflixSources={usingRestResolver ? streamflixSources : []}
         activeStreamflixSourceId={activeStreamflixSourceId}
         onSelectStreamflixSource={
@@ -802,7 +803,7 @@ export const PlayerScreen = ({
             : handleSelectStreamflixSource
         }
         extractorSubtitles={extractorSubtitles}
-        onPlaybackFailed={playingDownloaded ? undefined : handlePlaybackFailed}
+        onPlaybackFailed={playingDownloaded || providerSource ? undefined : handlePlaybackFailed}
         localSubtitles={localSubtitles}
         isLocalDownload={playingDownloaded}
         onPlayRecommendation={handlePlayRecommendation}
@@ -870,7 +871,7 @@ export const PlayerScreen = ({
   return (
     <Box className="flex-1 bg-black">
       <StatusBar hidden />
-      {!playingDownloaded && !usingRestResolver && !waitingForHost && (
+      {!providerSource && !playingDownloaded && !usingRestResolver && !waitingForHost && (
         <WebViewScraper
           server={activeServer}
           tmdbId={item.id}
