@@ -7,7 +7,7 @@ import {
   BarChart3, Trophy, Clapperboard, Link2, Moon, ShieldCheck, Bug,
   ChevronRight, Captions, CheckCircle2, Download, Gauge, Info, Globe,
   Heart, MonitorPlay, Ratio, Server as ServerIcon, User, UserCircle, Users,
-  Puzzle,
+  Puzzle, Activity,
 } from 'lucide-react-native';
 import { Box } from '@/components/ui/box';
 import { VStack } from '@/components/ui/vstack';
@@ -92,6 +92,7 @@ export const SettingsScreen = () => {
           </HStack>
           <MenuRow icon={ServerIcon} label="Playback server" value={activeServer.name} onPress={() => navigation.navigate('ServerSettings')} />
           <MenuRow icon={Puzzle} label="Plugins & repositories" value="Search GitHub, add Nuvio and CloudStream repositories" onPress={() => navigation.navigate('PluginRepositories')} />
+          <MenuRow icon={Activity} label="Scraper insights" value="Compare scraper success rates and activity" onPress={() => navigation.navigate('ScraperInsights')} />
           <MenuRow icon={Globe} label="Catalog region" value={regionName} onPress={() => navigation.navigate('RegionSettings')} />
           <MenuRow icon={MonitorPlay} label="Video quality" value={`Preferred: ${videoQualityLabel}`} onPress={() => navigation.navigate('VideoQualitySettings')} />
           <MenuRow icon={Ratio} label="Video aspect" value={videoAspectLabel} onPress={() => navigation.navigate('VideoAspectSettings')} />
