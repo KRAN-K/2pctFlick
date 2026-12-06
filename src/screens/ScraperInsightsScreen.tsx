@@ -97,7 +97,12 @@ export const ScraperInsightsScreen = () => {
       Alert.alert(
         'Repository review complete',
         review?.compatibility + '\n\nFiles checked: ' + review?.filesChecked +
-          '\n\n' + (review?.findings || []).join('\n\n'),
+          '\nManifest entries found: ' + (review?.candidates?.length || 0) +
+          '\n\n' + (review?.candidates || []).slice(0, 15).map((candidate, index) =>
+            (index + 1) + '. ' + candidate.name + ' [' + candidate.format + ']' +
+              (candidate.entrypoint ? '\\n   Source: ' + candidate.entrypoint : ''),
+          ).join('\n') +
+          '\n\nFindings:\n' + (review?.findings || []).join('\n\n'),
       );
     } catch (error) {
       setSearchError(error instanceof Error ? error.message : 'Could not review this repository.');
@@ -183,7 +188,7 @@ export const ScraperInsightsScreen = () => {
               <VStack className="flex-1">
                 <Text className="font-semibold text-foreground">{source.full_name}</Text>
                 <Text size="xs" className="text-muted-foreground">★ {source.stargazers_count} · {source.html_url}</Text>
-                {source.review ? <Text size="2xs" className="text-muted-foreground">Review: {source.review.compatibility} · {source.review.filesChecked} files checked</Text> : null}
+                {source.review ? <Text size="2xs" className="text-muted-foreground">Review: {source.review.compatibility} · {source.review.filesChecked} files · {source.review.candidates.length} manifest entries</Text> : null}
               </VStack>
               <Button size="xs" variant="outline" onPress={() => void reviewSource(source)} isDisabled={reviewingId !== null}>
                 <ButtonIcon as={ShieldCheck} />
