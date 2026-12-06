@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert } from 'react-native';
+import { Alert, Linking } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { ArrowLeft, RefreshCw, Trash2, Trophy, Search, Plus, ExternalLink } from 'lucide-react-native';
 import { Box } from '@/components/ui/box';
@@ -165,7 +165,7 @@ export const ScraperInsightsScreen = () => {
                 <Text className="font-semibold text-foreground">{source.full_name}</Text>
                 <Text size="xs" className="text-muted-foreground">★ {source.stargazers_count} · {source.html_url}</Text>
               </VStack>
-              <Button size="xs" variant="outline" onPress={() => void GenUI.openUrl(source.html_url)}>
+              <Button size="xs" variant="outline" onPress={() => void Linking.openURL(source.html_url)}>
                 <ButtonIcon as={ExternalLink} />
               </Button>
               <Button size="xs" variant="outline" action="negative" onPress={() => void removeSource(source.id)}>
