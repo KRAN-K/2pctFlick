@@ -69,11 +69,6 @@ export const PluginRepositoriesScreen = () => {
     void addRepository(url);
   };
 
-  const toggle = async (repo: PluginRepositoryEntry) => {
-    await PluginRepositoryManager.setEnabled(repo.id, !repo.enabled);
-    await load();
-  };
-
   const remove = (repo: PluginRepositoryEntry) => {
     Alert.alert('Remove repository?', repo.name, [
       { text: 'Cancel', style: 'cancel' },
