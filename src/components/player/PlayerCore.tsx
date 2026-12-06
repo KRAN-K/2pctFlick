@@ -121,6 +121,8 @@ interface PlayerCoreProps {
    * over to another server instead of leaving the inline error card up.
    */
   onPlaybackFailed?: (resumeFrom: number) => void;
+  /** Records whether a resolved stream actually starts playing. */
+  onPlaybackResult?: (playable: boolean) => void;
   /**
    * Offline captions bundled with a completed download. When present,
    * `useSubtitles` skips the Wyzie network search and loads these files.
@@ -188,6 +190,7 @@ export const PlayerCore = ({
   onSelectStreamflixSource,
   extractorSubtitles = [],
   onPlaybackFailed,
+  onPlaybackResult,
   localSubtitles,
   isLocalDownload = false,
   onPlayRecommendation,
@@ -220,6 +223,7 @@ export const PlayerCore = ({
   const waitingForGuestsRef = useRef(false);
   const lastSavedRef = useRef(0);
   const didResumeRef = useRef(false);
+  const playbackResultRecordedRef = useRef(false);
   // Set right before autoplay hands off to the next episode. Guards the
   // unmount cleanup below from clobbering the Continue Watching entry we
   // just re-pointed at the next episode (see `playNextEpisode`).
@@ -868,6 +872,10 @@ export const PlayerCore = ({
   const onLoad = useCallback(
     (e: OnLoadData) => {
       setStatus('ready');
+      if (!playbackResultRecordedRef.current) {
+        playbackResultRecordedRef.current = true;
+        onPlaybackResult?.(true);
+      }
       setDuration(e.duration);
       if (
         sidecarReloadInFlightRef.current ||
@@ -879,7 +887,7 @@ export const PlayerCore = ({
         videoRef.current?.seek(resumeFrom);
       }
     },
-    [resumeFrom, finishSidecarResume],
+    [resumeFrom, finishSidecarResume, onPlaybackResult],
   );
 
   const onError = useCallback(
@@ -890,6 +898,10 @@ export const PlayerCore = ({
           "This download can't be decoded on this device — delete it and re-download.",
         );
         return;
+      }
+      if (!playbackResultRecordedRef.current) {
+        playbackResultRecordedRef.current = true;
+        onPlaybackResult?.(false);
       }
       const err = e.error;
       setErrorMessage(
@@ -903,7 +915,7 @@ export const PlayerCore = ({
       // fresh `PlayerCore` against the next one.
       onPlaybackFailed?.(currentTimeRef.current);
     },
-    [onPlaybackFailed, isLocalDownload],
+    [onPlaybackFailed, onPlaybackResult, isLocalDownload],
   );
 
   const onProgress = useCallback(
