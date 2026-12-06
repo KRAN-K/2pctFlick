@@ -1,15 +1,16 @@
 import { Platform } from 'react-native';
-import { install } from 'react-native-quick-crypto';
 
 /**
- * Hermes does not include WebCrypto. RN Quick Crypto's install() publishes
- * its native crypto implementation, including crypto.subtle, globally.
+ * Hermes does not include WebCrypto. On native, RN Quick Crypto's install()
+ * publishes its native implementation (including crypto.subtle) globally.
+ * require() is intentionally lazy so web builds do not load the native module.
  */
 export const installCryptoSubtle = (): SubtleCrypto | undefined => {
-  if (Platform.OS === 'web') {
-    return globalThis.crypto?.subtle;
-  }
-  install();
+  if (Platform.OS === 'web') return globalThis.crypto?.subtle;
+  const quickCrypto = require('react-native-quick-crypto') as {
+    install: () => void;
+  };
+  quickCrypto.install();
   const subtle = globalThis.crypto?.subtle;
   if (!subtle) {
     throw new Error(
@@ -19,3 +20,7 @@ export const installCryptoSubtle = (): SubtleCrypto | undefined => {
   }
   return subtle;
 };
+
+// Importing this module installs WebCrypto before App.tsx and provider modules
+// are evaluated by the app entry point.
+installCryptoSubtle();
