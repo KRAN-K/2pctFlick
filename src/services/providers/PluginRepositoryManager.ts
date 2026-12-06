@@ -51,7 +51,7 @@ export const PluginRepositoryManager = {
   },
 
   async addFromUrl(input: string): Promise<PluginRepositoryEntry> {
-    let normalized = input.trim().replace(/\/$/, '');
+    const normalized = input.trim().replace(/\/$/, '');
     if (!/^https:\/\//i.test(normalized)) {
       throw new Error('Enter an HTTPS manifest or repository URL.');
     }
@@ -61,22 +61,24 @@ export const PluginRepositoryManager = {
       ? [normalized]
       : githubRepo
         ? [
-            'https://raw.githubusercontent.com/' + githubRepo[1] + '/refs/heads/main/manifest.json',
-            'https://raw.githubusercontent.com/' + githubRepo[1] + '/refs/heads/main/repo.json',
-            'https://raw.githubusercontent.com/' + githubRepo[1] + '/refs/heads/master/manifest.json',
-            'https://raw.githubusercontent.com/' + githubRepo[1] + '/refs/heads/master/repo.json',
+            'https://raw.githubusercontent.com/' + githubRepo[1] + '/main/manifest.json',
+            'https://raw.githubusercontent.com/' + githubRepo[1] + '/main/repo.json',
+            'https://raw.githubusercontent.com/' + githubRepo[1] + '/master/manifest.json',
+            'https://raw.githubusercontent.com/' + githubRepo[1] + '/master/repo.json',
+            'https://raw.githubusercontent.com/' + githubRepo[1] + '/main/repository.json',
+            'https://raw.githubusercontent.com/' + githubRepo[1] + '/master/repository.json',
           ]
-        : [normalized + '/manifest.json', normalized + '/repo.json'];
+        : [normalized + '/manifest.json', normalized + '/repo.json', normalized + '/repository.json'];
 
-    let manifest: Record<string, unknown> | null = null;
+    let manifest: Record<string, unknown> | unknown[] | null = null;
     let manifestUrl = '';
     for (const candidate of candidates) {
       try {
-        const response = await fetch(candidate);
+        const response = await fetch(candidate, { headers: { Accept: 'application/json' } });
         if (!response.ok) continue;
         const parsed: unknown = await response.json();
-        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-          manifest = parsed as Record<string, unknown>;
+        if (parsed && typeof parsed === 'object') {
+          manifest = parsed as Record<string, unknown> | unknown[];
           manifestUrl = candidate;
           break;
         }
@@ -85,16 +87,47 @@ export const PluginRepositoryManager = {
       }
     }
     if (!manifest) {
-      throw new Error('No supported manifest.json or repo.json was found at that URL.');
+      throw new Error('No supported Nuvio or CloudStream repository manifest was found at that URL.');
     }
 
-    const nuvioScrapers = Array.isArray(manifest.scrapers) ? manifest.scrapers : null;
-    const cloudstreamPlugins = Array.isArray(manifest.plugins) ? manifest.plugins : null;
-    const cloudstreamRepositories = Array.isArray(manifest.repositories) ? manifest.repositories : null;
+    // CloudStream extension repositories commonly publish repository.json as
+    // a JSON array of extension descriptors, rather than an object manifest.
+    const cloudstreamArray = Array.isArray(manifest) &&
+      manifest.some((entry) => !!entry && typeof entry === 'object' &&
+        ('internalName' in entry || 'apiVersion' in entry || 'tvTypes' in entry));
+    const objectManifest = !Array.isArray(manifest) ? manifest : null;
+    const nuvioScrapers = objectManifest && Array.isArray(objectManifest.scrapers)
+      ? objectManifest.scrapers
+      : null;
+    const cloudstreamPlugins = objectManifest && Array.isArray(objectManifest.plugins)
+      ? objectManifest.plugins
+      : null;
+    const cloudstreamPluginLists = objectManifest && Array.isArray(objectManifest.pluginLists)
+      ? objectManifest.pluginLists
+      : null;
     const isNuvio = nuvioScrapers !== null;
-    const isCloudstream = cloudstreamPlugins !== null || cloudstreamRepositories !== null;
+    const isCloudstream = cloudstreamArray || cloudstreamPlugins !== null || cloudstreamPluginLists !== null;
     if (!isNuvio && !isCloudstream) {
-      throw new Error('The JSON file is not a recognized Nuvio or CloudStream repository manifest.');
+      throw new Error('The JSON file is not a recognized Nuvio manifest or CloudStream extension repository.');
+    }
+
+    let providerCount = nuvioScrapers?.length ?? cloudstreamPlugins?.length ?? (cloudstreamArray ? manifest.length : 0);
+    // CloudStream repo descriptors can point to one or more plugin-list JSON
+    // files. Fetch only for catalogue counts; .cs3 binaries are not executed.
+    if (cloudstreamPluginLists) {
+      const lists = cloudstreamPluginLists.filter((url): url is string =>
+        typeof url === 'string' && /^https:\/\//i.test(url));
+      const counts = await Promise.all(lists.map(async (url) => {
+        try {
+          const response = await fetch(url, { headers: { Accept: 'application/json' } });
+          if (!response.ok) return 0;
+          const parsed: unknown = await response.json();
+          return Array.isArray(parsed) ? parsed.length : 0;
+        } catch {
+          return 0;
+        }
+      }));
+      providerCount = counts.reduce((sum, count) => sum + count, 0);
     }
 
     const items = await this.list();
@@ -102,15 +135,15 @@ export const PluginRepositoryManager = {
     if (existing) return existing;
     const entry: PluginRepositoryEntry = {
       id: manifestUrl,
-      name: typeof manifest.name === 'string'
-        ? manifest.name
-        : typeof manifest.repo === 'string'
-          ? manifest.repo
+      name: objectManifest && typeof objectManifest.name === 'string'
+        ? objectManifest.name
+        : objectManifest && typeof objectManifest.repo === 'string'
+          ? objectManifest.repo
           : new URL(manifestUrl).hostname,
       url: manifestUrl,
       kind: isNuvio ? 'nuvio' : 'cloudstream',
       enabled: true,
-      providerCount: nuvioScrapers?.length ?? cloudstreamPlugins?.length ?? cloudstreamRepositories?.length ?? 0,
+      providerCount,
       updatedAt: Date.now(),
     };
     await this.save([...items, entry]);
