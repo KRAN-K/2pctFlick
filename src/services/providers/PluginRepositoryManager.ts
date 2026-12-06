@@ -1,8 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const STORAGE_KEY = 'flick.pluginRepositories.v1';
-
 export type PluginKind = 'nuvio' | 'cloudstream';
+
 export interface PluginRepositoryEntry {
   id: string;
   name: string;
@@ -27,8 +27,8 @@ export const PluginRepositoryManager = {
     const raw = await AsyncStorage.getItem(STORAGE_KEY);
     if (!raw) return [];
     try {
-      const value = JSON.parse(raw);
-      return Array.isArray(value) ? value : [];
+      const value: unknown = JSON.parse(raw);
+      return Array.isArray(value) ? value as PluginRepositoryEntry[] : [];
     } catch {
       return [];
     }
@@ -46,49 +46,71 @@ export const PluginRepositoryManager = {
       { headers: { Accept: 'application/vnd.github+json' } },
     );
     if (!response.ok) throw new Error('GitHub search failed (' + response.status + ').');
-    const json = await response.json();
+    const json: { items?: GitHubRepositoryResult[] } = await response.json();
     return Array.isArray(json.items) ? json.items : [];
   },
 
   async addFromUrl(input: string): Promise<PluginRepositoryEntry> {
-    const url = input.trim();
-    if (!/^https:\/\//i.test(url)) throw new Error('Enter an HTTPS manifest or repository URL.');
-    const normalized = url.replace(/\/$/, '');
+    let normalized = input.trim().replace(/\/$/, '');
+    if (!/^https:\/\//i.test(normalized)) {
+      throw new Error('Enter an HTTPS manifest or repository URL.');
+    }
+
+    const githubRepo = normalized.match(/^https:\/\/github\.com\/([^/]+\/[^/]+?)(?:\.git)?$/i);
     const candidates = normalized.endsWith('.json')
       ? [normalized]
-      : [normalized + '/manifest.json', normalized + '/repo.json'];
-    let manifest: any = null;
+      : githubRepo
+        ? [
+            'https://raw.githubusercontent.com/' + githubRepo[1] + '/refs/heads/main/manifest.json',
+            'https://raw.githubusercontent.com/' + githubRepo[1] + '/refs/heads/main/repo.json',
+            'https://raw.githubusercontent.com/' + githubRepo[1] + '/refs/heads/master/manifest.json',
+            'https://raw.githubusercontent.com/' + githubRepo[1] + '/refs/heads/master/repo.json',
+          ]
+        : [normalized + '/manifest.json', normalized + '/repo.json'];
+
+    let manifest: Record<string, unknown> | null = null;
     let manifestUrl = '';
     for (const candidate of candidates) {
       try {
         const response = await fetch(candidate);
         if (!response.ok) continue;
-        const parsed = await response.json();
-        if (parsed && typeof parsed === 'object') {
-          manifest = parsed;
+        const parsed: unknown = await response.json();
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          manifest = parsed as Record<string, unknown>;
           manifestUrl = candidate;
           break;
         }
       } catch {
-        // Try the next conventional manifest name.
+        // Try the next conventional manifest name or branch.
       }
     }
-    if (!manifest) throw new Error('No supported manifest.json or repo.json was found at that URL.');
-    const isNuvio = Array.isArray(manifest.scrapers);
-    const isCloudstream = Array.isArray(manifest.plugins) || Array.isArray(manifest.repositories);
+    if (!manifest) {
+      throw new Error('No supported manifest.json or repo.json was found at that URL.');
+    }
+
+    const nuvioScrapers = Array.isArray(manifest.scrapers) ? manifest.scrapers : null;
+    const cloudstreamPlugins = Array.isArray(manifest.plugins) ? manifest.plugins : null;
+    const cloudstreamRepositories = Array.isArray(manifest.repositories) ? manifest.repositories : null;
+    const isNuvio = nuvioScrapers !== null;
+    const isCloudstream = cloudstreamPlugins !== null || cloudstreamRepositories !== null;
     if (!isNuvio && !isCloudstream) {
       throw new Error('The JSON file is not a recognized Nuvio or CloudStream repository manifest.');
     }
+
     const items = await this.list();
     const existing = items.find((item) => item.url.toLowerCase() === manifestUrl.toLowerCase());
     if (existing) return existing;
     const entry: PluginRepositoryEntry = {
       id: manifestUrl,
-      name: typeof manifest.name === 'string' ? manifest.name : (typeof manifest.repo === 'string' ? manifest.repo : new URL(manifestUrl).hostname),
+      name: typeof manifest.name === 'string'
+        ? manifest.name
+        : typeof manifest.repo === 'string'
+          ? manifest.repo
+          : new URL(manifestUrl).hostname,
       url: manifestUrl,
       kind: isNuvio ? 'nuvio' : 'cloudstream',
       enabled: true,
-      providerCount: isNuvio ? manifest.scrapers.length : (Array.isArray(manifest.plugins) ? manifest.plugins.length : 0),
+      providerCount: nuvioScrapers?.length ?? cloudstreamPlugins?.length ?? cloudstreamRepositories?.length ?? 0,
       updatedAt: Date.now(),
     };
     await this.save([...items, entry]);
