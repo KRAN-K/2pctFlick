@@ -11,7 +11,7 @@ export interface GitHubScraperSource {
   stargazers_count: number;
   default_branch: string;
   addedAt?: number;
-  review?: { reviewedAt: number; compatibility: string; findings: string[]; filesChecked: number };
+  review?: { reviewedAt: number; compatibility: string; findings: string[]; filesChecked: number; candidates: Array<{ name: string; id?: string; entrypoint?: string; format: string }> };
 }
 
 export interface ScraperMetric {
@@ -68,6 +68,7 @@ export const ScraperInsightsService = {
     let compatibility = 'Unknown project format';
     let filesChecked = 0;
     const sourceTexts: Array<{ path: string; content: string }> = [];
+    const candidates: Array<{ name: string; id?: string; entrypoint?: string; format: string }> = [];
     for (const file of selected) {
       try {
         const response = await fetch(
@@ -81,6 +82,44 @@ export const ScraperInsightsService = {
         sourceTexts.push({ path: file, content: content.slice(0, 150000) });
       } catch {
         // Continue with the other candidate files.
+      }
+    }
+    for (const item of sourceTexts) {
+      if (!/\.json$/i.test(item.path)) continue;
+      try {
+        const parsed: unknown = JSON.parse(item.content);
+        const root = parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+          ? parsed as Record<string, unknown>
+          : null;
+        const nuvioItems = root && Array.isArray(root.scrapers) ? root.scrapers : [];
+        for (const entry of nuvioItems) {
+          if (!entry || typeof entry !== 'object') continue;
+          const value = entry as Record<string, unknown>;
+          candidates.push({
+            name: String(value.name || value.title || value.id || 'Unnamed Nuvio scraper'),
+            ...(typeof value.id === 'string' ? { id: value.id } : {}),
+            ...(typeof value.file === 'string' ? { entrypoint: value.file } :
+              typeof value.url === 'string' ? { entrypoint: value.url } : {}),
+            format: 'Nuvio manifest entry',
+          });
+        }
+        const cloudstreamItems = Array.isArray(parsed) ? parsed :
+          root && Array.isArray(root.plugins) ? root.plugins :
+          root && Array.isArray(root.pluginLists) ? root.pluginLists : [];
+        for (const entry of cloudstreamItems) {
+          if (!entry || typeof entry !== 'object') continue;
+          const value = entry as Record<string, unknown>;
+          if (!('internalName' in value || 'apiVersion' in value || 'tvTypes' in value || 'url' in value)) continue;
+          candidates.push({
+            name: String(value.name || value.internalName || 'Unnamed CloudStream extension'),
+            ...(typeof value.internalName === 'string' ? { id: value.internalName } : {}),
+            ...(typeof value.url === 'string' ? { entrypoint: value.url } :
+              typeof value.internalName === 'string' ? { entrypoint: value.internalName } : {}),
+            format: 'CloudStream catalogue entry',
+          });
+        }
+      } catch {
+        // A JSON file may be unrelated metadata; leave it for the manual review.
       }
     }
     const joined = sourceTexts.map((item) => item.path + '\n' + item.content).join('\n');
@@ -105,7 +144,7 @@ export const ScraperInsightsService = {
     }
     if (!findings.length) findings.push('No flagged patterns found in the limited files checked. This is not proof that the code is safe.');
     findings.push('Static review only: no code was executed. A compatible sandbox and manual review are still required before enabling this provider.');
-    const review = { reviewedAt: Date.now(), compatibility, findings, filesChecked };
+    const review = { reviewedAt: Date.now(), compatibility, findings, filesChecked, candidates };
     const saved = await this.getSavedSources();
     await AsyncStorage.setItem(SOURCES_KEY, JSON.stringify(saved.map((item) =>
       item.id === source.id ? { ...item, review } : item,
