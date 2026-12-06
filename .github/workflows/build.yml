@@ -14,6 +14,7 @@ on:
   push:
     branches:
       - v2.x.x
+      - feature/nuvio-plugin-repositories
   workflow_dispatch:
     inputs:
       app_version:
