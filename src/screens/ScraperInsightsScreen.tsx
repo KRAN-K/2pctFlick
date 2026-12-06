@@ -245,6 +245,7 @@ export const ScraperInsightsScreen = () => {
             <HStack className="items-center">
               <VStack className="flex-1">
                 <Text className="font-semibold text-foreground">{item.name}</Text>
+                <Text size="xs" className="text-muted-foreground">{'★'.repeat(item.qualityStars)}{'☆'.repeat(5 - item.qualityStars)} · {item.qualityScore}% quality</Text>
                 <Text size="xs" className="text-muted-foreground">{item.attempts} attempts · {item.streamsFound} found · {item.failures} failed</Text>
               </VStack>
               <VStack className="items-end">
@@ -260,10 +261,11 @@ export const ScraperInsightsScreen = () => {
               <Text size="xs" className="text-muted-foreground">Last tried: {formatDate(item.lastAttemptAt)}</Text>
             </HStack>
             <Text size="2xs" className="text-muted-foreground">Last stream found: {formatDate(item.lastSuccessAt)}</Text>
+            {item.playbackRate != null ? <Text size="xs" className="text-muted-foreground">Playback success: {item.playbackRate}% ({item.playbackSuccesses ?? 0}/{item.playbackAttempts ?? 0})</Text> : <Text size="2xs" className="text-muted-foreground">Playback data is still being collected; quality currently uses stream-found rate.</Text>}
             {item.attempts < 5 ? <Text size="2xs" className="text-muted-foreground">Small sample — needs {5 - item.attempts} more attempts for a reliable ranking.</Text> : null}
           </VStack>
         ))}
-        <Text size="xs" className="mt-2 text-muted-foreground">Success means the scraper found a stream URL, not that playback was confirmed. Activity share is this scraper's percentage of all recorded attempts. Stats are stored locally on this device.</Text>
+        <Text size="xs" className="mt-2 text-muted-foreground">Quality stars use stream-found rate, weighted 70%, and confirmed playback rate, weighted 30% once playback data exists. Before playback samples exist, the score uses stream-found rate only. Activity share is this scraper's percentage of all recorded attempts. Stats are stored locally on this device.</Text>
       </ScrollView>
     </Box>
   );
