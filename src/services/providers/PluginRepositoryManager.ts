@@ -110,7 +110,7 @@ export const PluginRepositoryManager = {
       throw new Error('The JSON file is not a recognized Nuvio manifest or CloudStream extension repository.');
     }
 
-    let providerCount = nuvioScrapers?.length ?? cloudstreamPlugins?.length ?? (cloudstreamArray ? manifest.length : 0);
+    let providerCount = nuvioScrapers?.length ?? cloudstreamPlugins?.length ?? (Array.isArray(manifest) && cloudstreamArray ? manifest.length : 0);
     // CloudStream repo descriptors can point to one or more plugin-list JSON
     // files. Fetch only for catalogue counts; .cs3 binaries are not executed.
     if (cloudstreamPluginLists) {
