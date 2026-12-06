@@ -589,6 +589,28 @@ export const PlayerScreen = ({
   // A stream that DID resolve but then failed to actually play (403,
   // decoder/DRM issue, etc.) — reported by `PlayerCore`'s native `<Video>`
   // error handler. Also fails over, preserving how far playback got.
+  const handlePlaybackResult = useCallback(
+    (playable: boolean) => {
+      if (playingDownloaded || providerSource) return;
+      let metricId = activeServer.id;
+      let metricName = activeServer.name;
+      if (usingFlixquest) {
+        const providerId = activeServer.scraperProviderId ||
+          activeServer.id.replace(FLIXQUEST_SERVER_PREFIX, '');
+        metricId = 'flixquest:' + providerId;
+        metricName = 'FlixQuest · ' + providerId;
+      } else if (usingStreamflix) {
+        const activeSource = streamflixSources.find((entry) => entry.id === activeStreamflixSourceId);
+        if (activeSource) {
+          metricId = 'streamflix:' + activeSource.extractor;
+          metricName = activeSource.extractor + ' · Streamflix';
+        }
+      }
+      void ScraperInsightsService.recordPlaybackResult(metricId, metricName, playable);
+    },
+    [playingDownloaded, providerSource, activeServer, usingFlixquest, usingStreamflix, streamflixSources, activeStreamflixSourceId],
+  );
+
   const handlePlaybackFailed = useCallback(
     (resumeFromSeconds: number) => {
       if (usingRestResolver && activeStreamflixSourceId) {
@@ -823,6 +845,7 @@ export const PlayerScreen = ({
         }
         extractorSubtitles={extractorSubtitles}
         onPlaybackFailed={playingDownloaded || providerSource ? undefined : handlePlaybackFailed}
+        onPlaybackResult={playingDownloaded || providerSource ? undefined : handlePlaybackResult}
         localSubtitles={localSubtitles}
         isLocalDownload={playingDownloaded}
         onPlayRecommendation={handlePlayRecommendation}
