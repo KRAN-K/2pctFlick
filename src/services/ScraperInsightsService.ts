@@ -22,11 +22,19 @@ export interface ScraperMetric {
   failures: number;
   lastAttemptAt: number;
   lastSuccessAt?: number;
+  playbackAttempts?: number;
+  playbackSuccesses?: number;
+  playbackFailures?: number;
+  lastPlaybackAt?: number;
 }
 
 export interface ScraperMetricSummary extends ScraperMetric {
   successRate: number;
   activityShare: number;
+  playbackRate: number | null;
+  qualityScore: number;
+  qualityStars: number;
+  qualityBasis: 'stream-and-playback' | 'stream-found-only';
 }
 
 async function read(): Promise<ScraperMetric[]> {
@@ -227,14 +235,57 @@ export const ScraperInsightsService = {
     await writeQueue;
   },
 
+  async recordPlaybackResult(id: string, name: string, playable: boolean): Promise<void> {
+    writeQueue = writeQueue.then(async () => {
+      const metrics = await read();
+      let existing = metrics.find((entry) => entry.id === id);
+      const now = Date.now();
+      if (!existing) {
+        existing = {
+          id,
+          name,
+          attempts: 0,
+          streamsFound: 0,
+          failures: 0,
+          lastAttemptAt: now,
+        };
+        metrics.push(existing);
+      }
+      existing.name = name;
+      existing.playbackAttempts = (existing.playbackAttempts ?? 0) + 1;
+      existing.playbackSuccesses = (existing.playbackSuccesses ?? 0) + (playable ? 1 : 0);
+      existing.playbackFailures = (existing.playbackFailures ?? 0) + (playable ? 0 : 1);
+      existing.lastPlaybackAt = now;
+      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(metrics));
+    }).catch((error) => {
+      // eslint-disable-next-line no-console
+      console.warn('[ScraperInsights] Could not save playback metric:', error);
+    });
+    await writeQueue;
+  },
+
   async getSummary(): Promise<ScraperMetricSummary[]> {
     const metrics = await read();
     const totalAttempts = metrics.reduce((sum, entry) => sum + entry.attempts, 0);
-    return metrics.map((entry) => ({
-      ...entry,
-      successRate: entry.attempts ? Math.round((entry.streamsFound / entry.attempts) * 100) : 0,
-      activityShare: totalAttempts ? Math.round((entry.attempts / totalAttempts) * 100) : 0,
-    })).sort((a, b) => b.successRate - a.successRate || b.attempts - a.attempts);
+    return metrics.map((entry) => {
+      const successRate = entry.attempts ? Math.round((entry.streamsFound / entry.attempts) * 100) : 0;
+      const playbackAttempts = entry.playbackAttempts ?? 0;
+      const playbackRate = playbackAttempts
+        ? Math.round(((entry.playbackSuccesses ?? 0) / playbackAttempts) * 100)
+        : null;
+      const qualityScore = playbackRate == null
+        ? successRate
+        : Math.round(successRate * 0.7 + playbackRate * 0.3);
+      return {
+        ...entry,
+        successRate,
+        activityShare: totalAttempts ? Math.round((entry.attempts / totalAttempts) * 100) : 0,
+        playbackRate,
+        qualityScore,
+        qualityStars: Math.max(0, Math.min(5, Math.round(qualityScore / 20))),
+        qualityBasis: playbackRate == null ? 'stream-found-only' as const : 'stream-and-playback' as const,
+      };
+    }).sort((a, b) => b.qualityScore - a.qualityScore || b.attempts - a.attempts);
   },
 
   async clear(): Promise<void> {
