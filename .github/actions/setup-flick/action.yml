@@ -35,7 +35,7 @@ runs:
 
     - name: Install JS dependencies
       shell: bash
-      run: npm ci
+      run: npm install --no-audit --no-fund
 
     - name: Write .env
       shell: bash
