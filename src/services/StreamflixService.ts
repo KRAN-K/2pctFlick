@@ -2,6 +2,7 @@ import { cbc, gcm } from '@noble/ciphers/aes.js';
 import { bytesToUtf8, hexToBytes, utf8ToBytes } from '@noble/ciphers/utils.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { isPartyStreamUri, partySourceKind } from '@/src/party/protocol';
+import { ScraperInsightsService } from '@/src/services/ScraperInsightsService';
 
 const TAG = '[Streamflix]';
 // eslint-disable-next-line no-console
@@ -476,14 +477,23 @@ const listSources = async (
 const resolveSource = async (
   source: StreamflixSource,
 ): Promise<StreamflixSource | null> => {
-  if (source.uri) return source;
-  try {
-    if (source.extractor === 'videasy') return await extractVideasy(source);
-    if (source.extractor === 'vidzee') return await extractVidzee(source);
-  } catch (error) {
-    log('resolveSource: error', source.name, error instanceof Error ? error.message : error);
+  let resolved: StreamflixSource | null = null;
+  if (source.uri) {
+    resolved = source;
+  } else {
+    try {
+      if (source.extractor === 'videasy') resolved = await extractVideasy(source);
+      else if (source.extractor === 'vidzee') resolved = await extractVidzee(source);
+    } catch (error) {
+      log('resolveSource: error', source.name, error instanceof Error ? error.message : error);
+    }
   }
-  return null;
+  await ScraperInsightsService.recordResult(
+    'streamflix:' + source.extractor,
+    source.extractor + ' · Streamflix',
+    !!resolved?.uri,
+  );
+  return resolved;
 };
 
 const resolve = async (
