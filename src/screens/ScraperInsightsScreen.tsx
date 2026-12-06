@@ -1,18 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { ArrowLeft, RefreshCw, Trash2, Trophy } from 'lucide-react-native';
+import { ArrowLeft, RefreshCw, Trash2, Trophy, Search, Plus, ExternalLink } from 'lucide-react-native';
 import { Box } from '@/components/ui/box';
 import { VStack } from '@/components/ui/vstack';
 import { HStack } from '@/components/ui/hstack';
 import { Heading } from '@/components/ui/heading';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
+import { Input, InputField } from '@/components/ui/input';
 import { ScrollView } from '@/components/ui/scroll-view';
 import { Button, ButtonText, ButtonIcon } from '@/components/ui/button';
 import { Focusable } from '@/src/components/Focusable';
 import { TV_FOCUS_BORDER_CLASSNAME } from '@/src/utils/tv';
-import { ScraperInsightsService, type ScraperMetricSummary } from '@/src/services/ScraperInsightsService';
+import { ScraperInsightsService, type ScraperMetricSummary, type GitHubScraperSource } from '@/src/services/ScraperInsightsService';
 
 const formatDate = (value?: number) => value
   ? new Date(value).toLocaleString()
@@ -22,17 +23,76 @@ export const ScraperInsightsScreen = () => {
   const navigation = useNavigation();
   const [metrics, setMetrics] = useState<ScraperMetricSummary[]>([]);
   const [loading, setLoading] = useState(true);
+  const [query, setQuery] = useState('');
+  const [searchResults, setSearchResults] = useState<GitHubScraperSource[]>([]);
+  const [savedSources, setSavedSources] = useState<GitHubScraperSource[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState('');
+  const [addingId, setAddingId] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      setMetrics(await ScraperInsightsService.getSummary());
+      const [summary, saved] = await Promise.all([
+        ScraperInsightsService.getSummary(),
+        ScraperInsightsService.getSavedSources(),
+      ]);
+      setMetrics(summary);
+      setSavedSources(saved);
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => { void load(); }, [load]);
+
+  useEffect(() => {
+    const term = query.trim();
+    if (term.length < 2) {
+      setSearchResults([]);
+      setSearchError('');
+      return;
+    }
+    let active = true;
+    const timer = setTimeout(async () => {
+      setSearching(true);
+      try {
+        const found = await ScraperInsightsService.searchGitHub(term);
+        if (active) {
+          setSearchResults(found);
+          setSearchError('');
+        }
+      } catch (error) {
+        if (active) setSearchError(error instanceof Error ? error.message : 'GitHub search failed.');
+      } finally {
+        if (active) setSearching(false);
+      }
+    }, 450);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [query]);
+
+  const addSource = async (source: GitHubScraperSource) => {
+    setAddingId(source.id);
+    setSearchError('');
+    try {
+      await ScraperInsightsService.addSource(source);
+      setSavedSources(await ScraperInsightsService.getSavedSources());
+    } catch (error) {
+      setSearchError(error instanceof Error ? error.message : 'Could not save scraper source.');
+    } finally {
+      setAddingId(null);
+    }
+  };
+
+  const removeSource = async (id: number) => {
+    await ScraperInsightsService.removeSource(id);
+    setSavedSources(await ScraperInsightsService.getSavedSources());
+  };
+
+
 
   const clear = () => {
     Alert.alert('Reset scraper statistics?', 'This clears the locally collected performance history.', [
@@ -64,6 +124,56 @@ export const ScraperInsightsScreen = () => {
         </Focusable>
       </HStack>
       <ScrollView className="flex-1 px-4" contentContainerStyle={{ paddingBottom: 40 }}>
+        <VStack space="sm" className="mb-5 rounded-lg bg-card p-4">
+          <Heading size="md" className="text-foreground">Find scrapers on GitHub</Heading>
+          <Text size="xs" className="text-muted-foreground">Search GitHub live as you type, then save interesting scraper projects to your local source list.</Text>
+          <Input className="bg-background">
+            <Icon as={Search} className="ml-3 text-muted-foreground" />
+            <InputField value={query} onChangeText={setQuery} placeholder="Search scrapers, providers, or project names…" autoCapitalize="none" autoCorrect={false} />
+          </Input>
+          {searching ? <Text size="sm" className="text-muted-foreground">Searching GitHub…</Text> : null}
+          {searchError ? <Text size="sm" className="text-error-500">{searchError}</Text> : null}
+          {!searching && query.trim().length >= 2 && searchResults.length === 0 && !searchError
+            ? <Text size="sm" className="text-muted-foreground">No repositories found.</Text>
+            : null}
+          {searchResults.map((source) => {
+            const alreadySaved = savedSources.some((saved) => saved.id === source.id);
+            return (
+              <Box key={source.id} className="rounded-md bg-background p-3">
+                <HStack className="items-center">
+                  <VStack className="flex-1">
+                    <Text className="font-semibold text-foreground">{source.full_name}</Text>
+                    <Text size="xs" className="text-muted-foreground">{source.description || 'No description'} · ★ {source.stargazers_count}</Text>
+                  </VStack>
+                  <Button size="sm" variant={alreadySaved ? 'outline' : 'solid'} onPress={() => void addSource(source)} isDisabled={alreadySaved || addingId !== null}>
+                    <ButtonIcon as={alreadySaved ? Trophy : Plus} />
+                    <ButtonText>{alreadySaved ? 'Saved' : addingId === source.id ? 'Adding…' : 'Add'}</ButtonText>
+                  </Button>
+                </HStack>
+              </Box>
+            );
+          })}
+          <Text size="xs" className="text-muted-foreground">Adding saves a GitHub project to your research list. It does not install or execute its code.</Text>
+        </VStack>
+
+        <VStack space="sm" className="mb-5 rounded-lg bg-card p-4">
+          <Heading size="md" className="text-foreground">Saved scraper sources ({savedSources.length})</Heading>
+          {savedSources.length === 0 ? <Text size="sm" className="text-muted-foreground">No GitHub scraper projects saved yet.</Text> : null}
+          {savedSources.map((source) => (
+            <HStack key={source.id} className="items-center rounded-md bg-background p-3">
+              <VStack className="flex-1">
+                <Text className="font-semibold text-foreground">{source.full_name}</Text>
+                <Text size="xs" className="text-muted-foreground">★ {source.stargazers_count} · {source.html_url}</Text>
+              </VStack>
+              <Button size="xs" variant="outline" onPress={() => void GenUI.openUrl(source.html_url)}>
+                <ButtonIcon as={ExternalLink} />
+              </Button>
+              <Button size="xs" variant="outline" action="negative" onPress={() => void removeSource(source.id)}>
+                <ButtonIcon as={Trash2} />
+              </Button>
+            </HStack>
+          ))}
+        </VStack>
         <HStack space="sm" className="mb-4">
           <VStack className="flex-1 rounded-lg bg-card p-3">
             <Text size="xs" className="text-muted-foreground">Attempts</Text>
