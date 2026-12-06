@@ -28,6 +28,7 @@ import { TMDBService } from '@/src/services/TMDBService';
 import { forceLandscape, restoreOrientation } from '@/src/utils/orientation';
 import { buildEmbedUrl } from '@/src/utils/streamUrl';
 import { playbackHeadersFor } from '@/src/services/playbackHeaders';
+import { ScraperInsightsService } from '@/src/services/ScraperInsightsService';
 import {
   StreamflixService,
   isStreamflixServer,
@@ -474,11 +475,12 @@ export const PlayerScreen = ({
     let cancelled = false;
     const run = async () => {
       try {
+        const flixQuestProviderId =
+          activeServer.scraperProviderId ||
+          activeServer.id.replace(FLIXQUEST_SERVER_PREFIX, '');
         const listed = usingFlixquest
           ? await FlixQuestService.listSources({
-              providerId:
-                activeServer.scraperProviderId ||
-                activeServer.id.replace(FLIXQUEST_SERVER_PREFIX, ''),
+              providerId: flixQuestProviderId,
               tmdbId: item.id,
               mediaType: type,
               season,
@@ -494,6 +496,13 @@ export const PlayerScreen = ({
               imdbId,
             });
         if (cancelled || resolvedRef.current) return;
+        if (usingFlixquest) {
+          void ScraperInsightsService.recordResult(
+            'flixquest:' + flixQuestProviderId,
+            'FlixQuest · ' + flixQuestProviderId,
+            listed.length > 0,
+          );
+        }
         setStreamflixSources(listed);
         if (!listed.length) {
           onScrapeError();
@@ -521,6 +530,16 @@ export const PlayerScreen = ({
         }
         onScrapeError();
       } catch (error) {
+        if (usingFlixquest) {
+          const providerId =
+            activeServer.scraperProviderId ||
+            activeServer.id.replace(FLIXQUEST_SERVER_PREFIX, '');
+          void ScraperInsightsService.recordResult(
+            'flixquest:' + providerId,
+            'FlixQuest · ' + providerId,
+            false,
+          );
+        }
         // eslint-disable-next-line no-console
         console.log(
           usingFlixquest ? '[FlixQuest]' : '[Streamflix]',
