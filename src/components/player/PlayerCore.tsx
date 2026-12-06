@@ -872,10 +872,6 @@ export const PlayerCore = ({
   const onLoad = useCallback(
     (e: OnLoadData) => {
       setStatus('ready');
-      if (!playbackResultRecordedRef.current) {
-        playbackResultRecordedRef.current = true;
-        onPlaybackResult?.(true);
-      }
       setDuration(e.duration);
       if (
         sidecarReloadInFlightRef.current ||
@@ -887,7 +883,7 @@ export const PlayerCore = ({
         videoRef.current?.seek(resumeFrom);
       }
     },
-    [resumeFrom, finishSidecarResume, onPlaybackResult],
+    [resumeFrom, finishSidecarResume],
   );
 
   const onError = useCallback(
@@ -920,6 +916,12 @@ export const PlayerCore = ({
 
   const onProgress = useCallback(
     (e: OnProgressData) => {
+      // onLoad only means the media was prepared. Count success after the
+      // playhead advances, so a source that never starts is not overrated.
+      if (e.currentTime > 0.25 && !playbackResultRecordedRef.current) {
+        playbackResultRecordedRef.current = true;
+        onPlaybackResult?.(true);
+      }
       setPlayableDuration(e.playableDuration);
       if (sidecarReloadInFlightRef.current) {
         const resumeAt = sidecarResumeSecRef.current;
@@ -937,7 +939,7 @@ export const PlayerCore = ({
       }
       setCurrentTime(e.currentTime);
     },
-    [finishSidecarResume],
+    [finishSidecarResume, onPlaybackResult],
   );
 
   const onPipStatusChanged = useCallback(
