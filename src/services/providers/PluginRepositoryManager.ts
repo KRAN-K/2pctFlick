@@ -57,18 +57,17 @@ export const PluginRepositoryManager = {
     }
 
     const githubRepo = normalized.match(/^https:\/\/github\.com\/([^/]+\/[^/]+?)(?:\.git)?$/i);
-    const candidates = normalized.endsWith('.json')
-      ? [normalized]
-      : githubRepo
-        ? [
-            'https://raw.githubusercontent.com/' + githubRepo[1] + '/main/manifest.json',
-            'https://raw.githubusercontent.com/' + githubRepo[1] + '/main/repo.json',
-            'https://raw.githubusercontent.com/' + githubRepo[1] + '/master/manifest.json',
-            'https://raw.githubusercontent.com/' + githubRepo[1] + '/master/repo.json',
-            'https://raw.githubusercontent.com/' + githubRepo[1] + '/main/repository.json',
-            'https://raw.githubusercontent.com/' + githubRepo[1] + '/master/repository.json',
-          ]
-        : [normalized + '/manifest.json', normalized + '/repo.json', normalized + '/repository.json'];
+    const rawGithubFile = normalized.match(/^https:\/\/raw\.githubusercontent\.com\/([^/]+\/[^/]+)\/([^/]+)\/(?:manifest|repo|repository)\.json$/i);
+    const candidates = rawGithubFile
+      ? ['manifest.json', 'repo.json', 'repository.json'].map((file) =>
+          'https://raw.githubusercontent.com/' + rawGithubFile[1] + '/' + rawGithubFile[2] + '/' + file)
+      : normalized.endsWith('.json')
+        ? [normalized]
+        : githubRepo
+          ? ['main', 'master'].flatMap((branch) =>
+              ['manifest.json', 'repo.json', 'repository.json'].map((file) =>
+                'https://raw.githubusercontent.com/' + githubRepo[1] + '/' + branch + '/' + file))
+          : [normalized + '/manifest.json', normalized + '/repo.json', normalized + '/repository.json'];
 
     let manifest: Record<string, unknown> | unknown[] | null = null;
     let manifestUrl = '';
