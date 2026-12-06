@@ -65,7 +65,7 @@ export const PluginRepositoriesScreen = () => {
 
   const addGitHubResult = (repo: GitHubRepositoryResult) => {
     const url = 'https://raw.githubusercontent.com/' + repo.full_name +
-      '/refs/heads/' + repo.default_branch + '/manifest.json';
+      '/' + repo.default_branch + '/manifest.json';
     void addRepository(url);
   };
 
@@ -92,7 +92,7 @@ export const PluginRepositoriesScreen = () => {
         </Focusable>
         <VStack className="flex-1">
           <Heading size="xl" className="text-foreground">Plugins & repositories</Heading>
-          <Text size="xs" className="text-muted-foreground">Add Nuvio and CloudStream sources</Text>
+          <Text size="xs" className="text-muted-foreground">Browse Nuvio and CloudStream repositories</Text>
         </VStack>
         <Focusable onPress={() => void load()} className="rounded-full" focusedClassName={TV_FOCUS_BORDER_CLASSNAME}>
           <Icon as={RefreshCw} className="text-foreground" />
@@ -126,7 +126,7 @@ export const PluginRepositoriesScreen = () => {
 
         <VStack space="sm" className="mb-5 rounded-lg bg-card p-4">
           <Heading size="md" className="text-foreground">Add repository URL</Heading>
-          <Text size="xs" className="text-muted-foreground">Paste a Nuvio manifest.json or CloudStream repo.json URL.</Text>
+          <Text size="xs" className="text-muted-foreground">Paste a Nuvio manifest.json or CloudStream repository.json URL.</Text>
           <Input className="bg-background">
             <InputField value={manifestUrl} onChangeText={setManifestUrl} placeholder="https://…/manifest.json" autoCapitalize="none" autoCorrect={false} />
           </Input>
@@ -138,7 +138,7 @@ export const PluginRepositoriesScreen = () => {
 
         {error ? <Text size="sm" className="mb-4 text-error-500">{error}</Text> : null}
 
-        <Heading size="md" className="mb-2 text-foreground">Installed repositories ({repositories.length})</Heading>
+        <Heading size="md" className="mb-2 text-foreground">Saved repositories ({repositories.length})</Heading>
         {repositories.length === 0 ? (
           <Text size="sm" className="text-muted-foreground">No repositories added yet.</Text>
         ) : repositories.map((repo) => (
@@ -146,11 +146,8 @@ export const PluginRepositoriesScreen = () => {
             <HStack className="items-center">
               <VStack className="flex-1">
                 <Text className="font-semibold text-foreground">{repo.name}</Text>
-                <Text size="xs" className="text-muted-foreground">{repo.kind === 'nuvio' ? 'Nuvio JavaScript' : 'CloudStream · Android only'} · {repo.providerCount} entries</Text>
+                <Text size="xs" className="text-muted-foreground">{repo.kind === 'nuvio' ? 'Nuvio manifest' : 'CloudStream extension list'} · {repo.providerCount} entries</Text>
               </VStack>
-              <Button size="sm" variant={repo.enabled ? 'solid' : 'outline'} onPress={() => void toggle(repo)}>
-                <ButtonText>{repo.enabled ? 'Enabled' : 'Disabled'}</ButtonText>
-              </Button>
               <Button size="sm" variant="outline" action="negative" onPress={() => remove(repo)}>
                 <ButtonIcon as={Trash2} />
               </Button>
@@ -158,7 +155,7 @@ export const PluginRepositoriesScreen = () => {
             <Text size="2xs" className="text-muted-foreground">{repo.url}</Text>
           </VStack>
         ))}
-        <Text size="xs" className="mt-3 text-muted-foreground">Security: third-party plugin code is untrusted. Only add repositories you trust. CloudStream extensions are Android-only and require a compatible extension runtime.</Text>
+        <Text size="xs" className="mt-3 text-muted-foreground">These repositories are currently saved as catalog sources only. Plugin execution and the CloudStream Android extension loader are not yet integrated. Third-party code is untrusted; only add sources you trust.</Text>
       </ScrollView>
     </Box>
   );
