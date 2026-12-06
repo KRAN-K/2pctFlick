@@ -12,7 +12,6 @@ export type RootStackParamList = {
   Profiles: undefined;
   Admin: undefined;
   Stats: undefined;
-  ProviderTest: undefined;
   MyTeams: undefined;
   MovieNight: undefined;
   Trakt: undefined;
@@ -45,7 +44,6 @@ export type RootStackParamList = {
     /** When set, PlayerScreen plays a downloaded local source and skips the
      * WebViewScraper entirely (see DownloadService.getLocalSource). */
     localSourceId?: string;
-    providerSource?: { uri: string; format?: string; headers?: Record<string, string>; name?: string };
   };
 };
 

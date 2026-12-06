@@ -1,7 +1,4 @@
-import { installCryptoSubtle } from './src/services/providers/cryptoSubtleShim';
 import { registerRootComponent } from 'expo';
-
-installCryptoSubtle();
 
 import App from './App';
 

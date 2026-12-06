@@ -70,8 +70,7 @@
           "cameraPermission": "2%Flick uses the camera so you can join a watch-party video call.",
           "microphonePermission": "2%Flick uses the microphone so you can join a watch-party video call."
         }
-      ],
-      "react-native-quick-crypto"
+      ]
     ]
   }
 }

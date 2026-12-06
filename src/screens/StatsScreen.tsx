@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -77,11 +76,9 @@ export const StatsScreen = () => {
         >
           <Icon as={ArrowLeft} size="xl" className="text-foreground" />
         </Focusable>
-        <Pressable onLongPress={() => navigation.navigate("ProviderTest")} delayLongPress={1200}>
-          <Heading size="xl" bold className="flex-1 text-foreground">
-            {greeting()}, {activeProfile.name}
-          </Heading>
-        </Pressable>
+        <Heading size="xl" bold className="flex-1 text-foreground">
+          {greeting()}, {activeProfile.name}
+        </Heading>
       </HStack>
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
         <VStack space="lg" className="px-4">
