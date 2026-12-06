@@ -1111,8 +1111,7 @@ export const WebViewScraper = ({
         onLoading?.(false);
         if (extractedUrlsRef.current.size === 0) {
           recordOutcome(false);
-          recordOutcome(false);
-        onError?.('Timed out while finding a stream.');
+          onError?.('Timed out while finding a stream.');
         }
         loadingTimerRef.current = null;
         return;
@@ -1120,6 +1119,7 @@ export const WebViewScraper = ({
       if (!hasExtractedDataRef.current) {
         log(`timeout after ${timeoutMs}ms - no stream found`);
         onLoading?.(false);
+        recordOutcome(false);
         onError?.('Timed out while finding a stream.');
       }
     }, timeoutMs);
