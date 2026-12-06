@@ -13,6 +13,7 @@ export type RootStackParamList = {
   Admin: undefined;
   Stats: undefined;
   ProviderTest: undefined;
+  PluginRepositories: undefined;
   MyTeams: undefined;
   MovieNight: undefined;
   Trakt: undefined;
@@ -36,14 +37,11 @@ export type RootStackParamList = {
   Player: {
     item: MediaItem;
     title: string;
-    /** Optional fallback source used if server scraping fails. */
     videoUrl?: string;
     subtitle?: string;
     season?: number;
     episode?: number;
     resumeFrom?: number;
-    /** When set, PlayerScreen plays a downloaded local source and skips the
-     * WebViewScraper entirely (see DownloadService.getLocalSource). */
     localSourceId?: string;
     providerSource?: { uri: string; format?: string; headers?: Record<string, string>; name?: string };
   };
