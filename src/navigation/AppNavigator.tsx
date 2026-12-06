@@ -19,6 +19,7 @@ import { PlaybackPerformanceScreen } from '@/src/screens/PlaybackPerformanceScre
 import { ProfilesScreen } from '@/src/screens/ProfilesScreen';
 import { AdminScreen } from '@/src/screens/AdminScreen';
 import { StatsScreen } from '@/src/screens/StatsScreen';
+import { ProviderTestScreen } from '@/src/screens/ProviderTestScreen';
 import { MovieNightScreen } from '@/src/screens/MovieNightScreen';
 import { TraktScreen } from '@/src/screens/TraktScreen';
 import { MyTeamsScreen } from '@/src/screens/MyTeamsScreen';
@@ -95,6 +96,7 @@ export const AppNavigator = () => {
         />
         <Stack.Screen name="Admin" component={AdminScreen} />
         <Stack.Screen name="Stats" component={StatsScreen} />
+        <Stack.Screen name="ProviderTest" component={ProviderTestScreen} />
         <Stack.Screen name="MyTeams" component={MyTeamsScreen} />
         <Stack.Screen name="MovieNight" component={MovieNightScreen} />
         <Stack.Screen name="Trakt" component={TraktScreen} />
